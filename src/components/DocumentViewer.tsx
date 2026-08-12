@@ -6,6 +6,10 @@ interface DocumentViewerProps {
   doc: DocumentItem | null;
 }
 
+const cleanText = (text: string): string => {
+  return text.replaceAll('**', '').replaceAll('__', '');
+};
+
 export const DocumentViewer: React.FC<DocumentViewerProps> = ({ doc }) => {
   if (!doc) {
     return (
@@ -16,6 +20,9 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({ doc }) => {
       </div>
     );
   }
+
+  // Parse lines and group tables
+  const lines = doc.content.split('\n');
 
   return (
     <article className="flex-1 glass-panel p-6 md:p-8 rounded-2xl border border-slate-800 space-y-6">
@@ -43,7 +50,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({ doc }) => {
         </div>
 
         <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
-          {doc.title}
+          {cleanText(doc.title)}
         </h1>
 
         {/* Tags */}
@@ -64,39 +71,56 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({ doc }) => {
           <span className="font-bold text-emerald-300 block mb-1 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-400" /> 核心要点提炼 (Executive Summary):
           </span>
-          {doc.summary}
+          {cleanText(doc.summary)}
         </div>
       </div>
 
-      {/* Render Markdown Content */}
+      {/* Render Cleaned Content */}
       <div className="doc-content prose prose-invert max-w-none text-slate-300 text-xs md:text-sm">
-        {doc.content.split('\n').map((line, i) => {
-          if (line.startsWith('# ')) {
-            return <h1 key={i}>{line.replace('# ', '')}</h1>;
+        {lines.map((line, i) => {
+          const raw = cleanText(line);
+          if (raw.startsWith('# ')) {
+            return <h1 key={i}>{raw.replace('# ', '')}</h1>;
           }
-          if (line.startsWith('## ')) {
-            return <h2 key={i}>{line.replace('## ', '')}</h2>;
+          if (raw.startsWith('## ')) {
+            return <h2 key={i}>{raw.replace('## ', '')}</h2>;
           }
-          if (line.startsWith('### ')) {
-            return <h3 key={i}>{line.replace('### ', '')}</h3>;
+          if (raw.startsWith('### ')) {
+            return <h3 key={i}>{raw.replace('### ', '')}</h3>;
           }
-          if (line.startsWith('> ')) {
-            return <blockquote key={i}>{line.replace('> ', '')}</blockquote>;
+          if (raw.startsWith('> ')) {
+            return <blockquote key={i}>{raw.replace('> ', '')}</blockquote>;
           }
-          if (line.startsWith('- ')) {
+          if (raw.startsWith('- ')) {
             return (
               <li key={i} className="ml-4 list-disc text-slate-300 my-1">
-                {line.replace('- ', '')}
+                {raw.replace('- ', '')}
               </li>
             );
           }
-          if (line.trim() === '---') {
+          if (raw.trim() === '---') {
             return <hr key={i} className="my-6 border-slate-800" />;
           }
-          if (line.trim() === '') {
+          if (raw.trim() === '') {
             return <div key={i} className="h-2" />;
           }
-          return <p key={i}>{line}</p>;
+          if (raw.includes('|') && raw.trim().startsWith('|')) {
+            // Render table row
+            const cells = raw.split('|').filter(c => c.trim() !== '');
+            const isSeparator = cells.every(c => c.trim().startsWith('---'));
+            if (isSeparator) return null;
+
+            return (
+              <div key={i} className="grid grid-cols-2 md:grid-cols-5 gap-2 p-2 bg-slate-900/60 rounded border border-slate-800 text-xs my-1">
+                {cells.map((cell, cellIdx) => (
+                  <div key={cellIdx} className="p-1 font-medium text-slate-200">
+                    {cell.trim()}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          return <p key={i}>{raw}</p>;
         })}
       </div>
 
